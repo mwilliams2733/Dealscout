@@ -317,7 +317,11 @@ def render() -> None:
     with st.expander("Grade legend"):
         st.markdown(
             "**Momentum grade** — weighted score: 20% daily + 30% weekly + 50% monthly, "
-            "relative to portfolio average weekly return.\n\n"
+            "relative to the watchlist average of that same score.\n\n"
+            "Grades are *relative*, not absolute: a C means \"moved with the "
+            "watchlist\". In a week where everything is down, the average name "
+            "still grades C — the letter tells you nothing about direction, only "
+            "about relative strength.\n\n"
             "| Grade | Relative score |\n|---|---|\n"
             "| **A** | >= +8 |\n| **B** | >= +3 |\n| **C** | >= -2 |\n"
             "| **D** | >= -7 |\n| **F** | < -7 |"

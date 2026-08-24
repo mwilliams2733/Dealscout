@@ -7,6 +7,7 @@ import streamlit as st
 from catalysts import db as cdb
 from portfolios import importer, profiles
 
+from app_pages import auth
 from app_pages.shared import active_accounts, get_conn
 
 
@@ -26,6 +27,10 @@ def render() -> None:
     st.title("Import trades")
     st.caption("Upload a broker CSV or a canonical file. Trades are deduplicated "
                 "by (account, ticker, side, qty, price, date).")
+
+    # Wholly a write flow — nothing here is useful read-only.
+    if not auth.require_editor("Importing trades"):
+        return
 
     if not accounts:
         st.info("No accounts yet. Create one on the **Accounts** page before importing.")

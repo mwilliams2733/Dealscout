@@ -11,6 +11,7 @@ import portfolio
 from catalysts import db as cdb
 from tickers import NAMES
 
+from app_pages import auth
 from app_pages.shared import (
     active_accounts, fmt_money, get_conn, price_context,
 )
@@ -74,7 +75,11 @@ def render() -> None:
     accounts = active_accounts()
 
     if not accounts:
-        st.info("No accounts yet — create one below to get started.")
+        # Don't promise a form the viewer can't see.
+        if auth.is_editor():
+            st.info("No accounts yet — create one below to get started.")
+        else:
+            st.info("No accounts yet.")
     else:
         roll = _rollup(conn, accounts, last_prices)
         cols = st.columns(6)
@@ -113,6 +118,12 @@ def render() -> None:
             _render_all_accounts(conn, last_prices)
         else:
             _render_drilldown(conn, pick, last_prices)
+
+    # Everything above is read-only and stays open to shared viewers — this is
+    # the positions-and-P&L view they are meant to see. Only account creation
+    # and deactivation are gated.
+    if not auth.is_editor():
+        return
 
     st.subheader("Create account")
     _render_create_form(conn)

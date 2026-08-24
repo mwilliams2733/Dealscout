@@ -25,6 +25,7 @@ hydrate_env_from_secrets()
 
 from app_pages import (
     accounts,
+    auth,
     catalysts_page,
     dashboard,
     events,
@@ -70,6 +71,9 @@ def _sidebar_header() -> None:
     if st.sidebar.button("🔄 Refresh data"):
         st.cache_data.clear()
         st.rerun()
+
+    # Write pages are gated behind EDITOR_PASSWORD; read pages stay open.
+    auth.unlock_widget()
 
 
 _sidebar_header()

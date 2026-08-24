@@ -6,6 +6,7 @@ import streamlit as st
 
 from catalysts import db as cdb
 
+from app_pages import auth
 from app_pages.shared import active_accounts, get_conn
 
 _CATALYST_TYPES = ["earnings", "m&a", "rumor", "political", "industry",
@@ -213,6 +214,13 @@ def _render_review(conn, event_id: int) -> None:
     new_type = st.selectbox("Catalyst type", options=_CATALYST_TYPES,
                               index=current_type_index)
     notes = st.text_area("Notes", value=row.get("notes") or "")
+
+    # Event review writes back to the shared DB (and feeds the catalyst
+    # scorer), so the action buttons are gated. The metrics, charts and
+    # event tables above stay readable.
+    if not auth.is_editor():
+        st.caption("🔒 Reviewing events is locked. Unlock editing in the sidebar.")
+        return
 
     bcols = st.columns(3)
     if bcols[0].button("Confirm", type="primary"):

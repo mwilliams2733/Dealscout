@@ -83,12 +83,39 @@ def _pct_change(series: pd.Series, lookback_bars: int) -> float:
     return (float(series.iloc[-1]) / prev - 1.0) * 100.0
 
 
-def momentum_grade(daily: float, weekly: float, monthly: float, portfolio_weekly_avg: float) -> str:
-    """Phase-1 grading: weighted momentum vs. portfolio average → A-F letter."""
-    if any(pd.isna(x) for x in (daily, weekly, monthly, portfolio_weekly_avg)):
+#: Blend weights for the momentum score. Kept module-level so momentum_score()
+#: is the single definition — add_grades() derives the portfolio baseline by
+#: calling it rather than re-implementing the arithmetic.
+_BLEND = {"daily": 0.2, "weekly": 0.3, "monthly": 0.5}
+
+
+def momentum_score(daily: float, weekly: float, monthly: float) -> float:
+    """Weighted momentum blend for one ticker. NaN if any leg is missing."""
+    if any(pd.isna(x) for x in (daily, weekly, monthly)):
+        return float("nan")
+    return (
+        _BLEND["daily"] * daily
+        + _BLEND["weekly"] * weekly
+        + _BLEND["monthly"] * monthly
+    )
+
+
+def momentum_grade(daily: float, weekly: float, monthly: float, portfolio_avg_score: float) -> str:
+    """Phase-1 grading: weighted momentum vs. portfolio average → A-F letter.
+
+    `portfolio_avg_score` MUST be the mean of momentum_score() across the
+    watchlist — not the mean of any single return column. The A-F thresholds
+    below assume `relative` is centred on zero, which only holds when both
+    sides of the subtraction are the same quantity. Comparing the blend against
+    a weekly-only mean (the pre-2026-08 behaviour) offset every grade by the
+    weekly-vs-monthly spread, which is identical for every row: during a week
+    of -8.2% weekly / -4.9% monthly it graded roughly half the watchlist A or B
+    while every holding was down. See tests/test_grades.py.
+    """
+    score = momentum_score(daily, weekly, monthly)
+    if pd.isna(score) or pd.isna(portfolio_avg_score):
         return "—"
-    score = 0.2 * daily + 0.3 * weekly + 0.5 * monthly
-    relative = score - portfolio_weekly_avg
+    relative = score - portfolio_avg_score
     if   relative >=  8: return "A"
     elif relative >=  3: return "B"
     elif relative >= -2: return "C"
@@ -100,8 +127,12 @@ def add_grades(returns_df: pd.DataFrame) -> pd.DataFrame:
     """Add a 'grade' column to a returns DataFrame using portfolio-relative momentum."""
     if returns_df.empty:
         return returns_df
-    avg = returns_df["weekly_pct"].mean(skipna=True)
     returns_df = returns_df.copy()
+    scores = returns_df.apply(
+        lambda r: momentum_score(r["daily_pct"], r["weekly_pct"], r["monthly_pct"]),
+        axis=1,
+    )
+    avg = scores.mean(skipna=True)
     returns_df["grade"] = returns_df.apply(
         lambda r: momentum_grade(r["daily_pct"], r["weekly_pct"], r["monthly_pct"], avg),
         axis=1,

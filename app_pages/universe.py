@@ -10,6 +10,7 @@ import streamlit as st
 
 from catalysts import db as cdb
 
+from app_pages import auth
 from app_pages.shared import active_tickers, get_conn
 
 _AZ = ZoneInfo("America/Phoenix")
@@ -42,6 +43,11 @@ def render() -> None:
     if not df.empty:
         df["added_at"] = df["added_at"].map(_to_az)
     st.dataframe(df, width="stretch", hide_index=True)
+
+    # The universe list itself is public (it is visible on the Dashboard
+    # anyway); only the mutations below are gated.
+    if not auth.require_editor("Editing the universe"):
+        return
 
     st.subheader("Add ticker")
     with st.form("add_ticker", clear_on_submit=True):
