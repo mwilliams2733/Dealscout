@@ -7,8 +7,17 @@ live in st.secrets — so we copy them across once before those modules are
 imported.
 
 Locally st.secrets is empty and this is a no-op; app.py calls load_dotenv()
-immediately before this to populate os.environ from .env. Because we use
-setdefault, .env always wins over st.secrets when both are present.
+immediately before this to populate os.environ from .env.
+
+CAUTION: the setdefault below does NOT make .env win when both are present.
+Streamlit's own secrets loader injects every top-level key into os.environ,
+overwriting existing values, the first time st.secrets is touched -- which
+happens on the line below, before setdefault ever runs. Verified 2026-08-25:
+with TURSO_DATABASE_URL="" exported, merely reading st.secrets replaced it
+with the secrets.toml value. So a local .streamlit/secrets.toml silently
+points local dev at whatever it contains, which for Turso means importing
+libsql -- a module with no Windows wheel. Keep secrets.toml off dev machines;
+use .env.
 """
 from __future__ import annotations
 

@@ -57,6 +57,19 @@ def _sidebar_header() -> None:
 
     st.sidebar.caption(f"Universe: {len(tickers)} tickers")
     st.sidebar.caption(f"Last catalyst poll: {last_poll or '—'}")
+
+    # Which database is actually being served. Read off the live connection, so
+    # it cannot claim Turso while sqlite is what answers queries. Without this
+    # the two are indistinguishable in the UI: a secret-less boot silently
+    # serves a freshly seeded throwaway file that looks like a working app.
+    if cdb.backend_is_stale(conn):
+        st.sidebar.error(
+            "⚠️ Turso is configured but this app is still serving a local "
+            "throwaway database — the connection was cached before the secrets "
+            "were set. Reboot the app from Manage app to reconnect."
+        )
+    else:
+        st.sidebar.caption(f"DB: {cdb.backend_label(conn)}")
     if unseen:
         st.sidebar.warning(f"🔴 {unseen} unseen alert{'s' if unseen != 1 else ''}")
     if pending_events:

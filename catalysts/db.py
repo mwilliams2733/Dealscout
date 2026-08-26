@@ -248,6 +248,36 @@ def connect(path: Path | str = DB_PATH) -> sqlite3.Connection:
     return conn
 
 
+def is_replica(conn: sqlite3.Connection) -> bool:
+    """True when conn is a libsql embedded replica rather than plain sqlite3.
+
+    Derived from the live connection object, never from the TURSO_* env vars.
+    Those can disagree with reality: Streamlit caches the connection in
+    st.cache_resource for the life of the process, so adding the secrets after
+    boot leaves os.environ pointing at Turso while the app keeps serving the
+    sqlite handle it opened without them. backend_is_stale() below detects
+    exactly that.
+    """
+    return callable(getattr(conn, "sync", None))
+
+
+def backend_label(conn: sqlite3.Connection) -> str:
+    """Short human-readable name of the backend actually in use."""
+    return "Turso" if is_replica(conn) else "local SQLite"
+
+
+def backend_is_stale(conn: sqlite3.Connection) -> bool:
+    """True when Turso is configured but the live connection is still local.
+
+    Means the cached connection predates the secrets. The data being served is
+    a throwaway local file; a reboot re-opens against Turso.
+    """
+    configured = bool(
+        os.environ.get("TURSO_DATABASE_URL") and os.environ.get("TURSO_AUTH_TOKEN")
+    )
+    return configured and not is_replica(conn)
+
+
 def sync(conn: sqlite3.Connection) -> bool:
     """Pull remote Turso changes into the embedded replica.
 
@@ -260,11 +290,10 @@ def sync(conn: sqlite3.Connection) -> bool:
     pull. Returns True if a sync actually ran. Never raises: a transient
     network failure should degrade to slightly stale data, not a broken page.
     """
-    syncer = getattr(conn, "sync", None)
-    if syncer is None:
+    if not is_replica(conn):
         return False
     try:
-        syncer()
+        conn.sync()
         return True
     except Exception as exc:  # noqa: BLE001 - stale data beats a crashed page
         print(f"[db] Turso sync failed, serving cached replica: {exc}")
